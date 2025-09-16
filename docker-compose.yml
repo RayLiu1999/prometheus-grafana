@@ -1,0 +1,48 @@
+services:
+  # Prometheus 服務 - 負責抓取指標
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml # 掛載設定檔
+      - prometheus_data:/prometheus # 掛載數據目錄，防止重啟後數據遺失
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/console_templates'
+    ports:
+      - "9090:9090" # 將 Prometheus 的 Web UI 暴露在 VPS 的 9090 連接埠
+
+  # Node Exporter 服務 - 負責採集主機指標
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: node-exporter
+    restart: unless-stopped
+    pid: host # 【關鍵點】讓容器共享主機的 PID namespace，能正確讀取進程資訊
+    volumes:
+      # 【關鍵點】將主機的根目錄掛載到容器的 /host 目錄下，並設為唯讀
+      - /:/host:ro,rslave
+    command:
+      # 【關鍵點】透過 command 參數告訴 node-exporter 主機的根目錄在哪裡
+      - '--path.rootfs=/host'
+    # 注意：這裡我們不需要 ports，因為 Prometheus 和 Node Exporter 在同一個 Docker 網路中，
+    # Prometheus 可以直接透過服務名稱 `node-exporter:9100` 訪問。
+
+  # Grafana 服務 - 負責數據視覺化
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: grafana
+    restart: unless-stopped
+    volumes:
+      - grafana_data:/var/lib/grafana # 掛載數據目錄，保存儀表板和設定
+    ports:
+      - "3003:3000" # 將 Grafana 的 Web UI 暴露在 VPS 的 3003 連接埠
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=123456 # 請務必更換為您的安全密碼
+
+# Docker Volumes - 用於數據持久化
+volumes:
+  prometheus_data: {}
+  grafana_data: {}

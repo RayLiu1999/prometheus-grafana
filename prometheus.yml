@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s # 每 15 秒抓取一次
+
+scrape_configs:
+  # 抓取 Prometheus 自身的指標
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # 抓取 Node Exporter 的指標
+  - job_name: 'vps-host'
+    static_configs:
+      # 因為在同一個 docker-compose 網路中，可以直接使用服務名稱 'node-exporter'
+      - targets: ['node-exporter:9100']
